@@ -755,11 +755,11 @@ describe('dasBidAdapter', function () {
       expect(payload.ext.pbjs_version).to.equal('$prebid.version$');
     });
 
-    it('keeps the auction and the ad unit of every imp on the request', function () {
+    it('keeps the bidder request and the ad unit of every imp on the request', function () {
       const request = spec.buildRequests(bidRequests, bidderRequest);
 
       expect(request.dasContext).to.deep.equal({
-        auctionId: 'auction-1',
+        bidderRequestId: 'reqId123',
         adUnitCodes: { 'bid-top': 'div-top', 'bid-right': 'div-right' }
       });
     });
@@ -781,7 +781,7 @@ describe('dasBidAdapter', function () {
       }, request);
 
       expect(bidResponses).to.have.lengthOf(1);
-      expect(takeSlotTargeting('auction-1', ['div-top', 'div-right'])).to.deep.equal({
+      expect(takeSlotTargeting(['reqId123'], ['div-top', 'div-right'])).to.deep.equal({
         'div-top': slotTargeting,
         'div-right': slotTargeting
       });
@@ -794,7 +794,7 @@ describe('dasBidAdapter', function () {
       }, request);
 
       expect(bidResponses).to.be.an('array').that.is.empty;
-      expect(takeSlotTargeting('auction-1', ['div-top', 'div-right'])).to.deep.equal({
+      expect(takeSlotTargeting(['reqId123'], ['div-top', 'div-right'])).to.deep.equal({
         'div-right': slotTargeting
       });
     });
@@ -815,14 +815,14 @@ describe('dasBidAdapter', function () {
       spec.interpretResponse({ body: { seatbid: [] } }, request);
       spec.interpretResponse({ body: null }, request);
 
-      expect(takeSlotTargeting('auction-1', ['div-top', 'div-right'])).to.deep.equal({});
+      expect(takeSlotTargeting(['reqId123'], ['div-top', 'div-right'])).to.deep.equal({});
     });
 
     it('does not fail without the request context', function () {
       const response = { body: { ext: { imp: { 'bid-top': { targeting: slotTargeting } } } } };
 
       expect(spec.interpretResponse(response)).to.be.an('array').that.is.empty;
-      expect(takeSlotTargeting('auction-1', ['div-top'])).to.deep.equal({});
+      expect(takeSlotTargeting(['reqId123'], ['div-top'])).to.deep.equal({});
     });
   });
 });

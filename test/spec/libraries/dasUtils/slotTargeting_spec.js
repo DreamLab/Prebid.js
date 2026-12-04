@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import {
-  MAX_AUCTIONS,
+  MAX_REQUESTS,
   resetSlotTargeting,
   storeSlotTargeting,
   takeSlotTargeting
@@ -17,38 +17,50 @@ describe('dasUtils slotTargeting', function () {
       'div-right': { bidder_variant: 'v2' }
     });
 
-    expect(takeSlotTargeting('a1', ['div-top', 'div-other'])).to.deep.equal({
+    expect(takeSlotTargeting(['a1'], ['div-top', 'div-other'])).to.deep.equal({
       'div-top': { bidder_variant: 'v1' }
     });
   });
 
-  it('forgets the auction once taken', function () {
+  it('forgets the request once taken', function () {
     storeSlotTargeting('a1', { 'div-top': { bidder_variant: 'v1' } });
 
-    takeSlotTargeting('a1', ['div-top']);
+    takeSlotTargeting(['a1'], ['div-top']);
 
-    expect(takeSlotTargeting('a1', ['div-top'])).to.deep.equal({});
+    expect(takeSlotTargeting(['a1'], ['div-top'])).to.deep.equal({});
   });
 
-  it('merges key-values stored for the same auction', function () {
+  it('merges key-values stored for the same request', function () {
     storeSlotTargeting('a1', { 'div-top': { bidder_variant: 'v1' } });
     storeSlotTargeting('a1', {
       'div-top': { experiment_name: ['e1'] },
       'div-right': { bidder_variant: 'v2' }
     });
 
-    expect(takeSlotTargeting('a1', ['div-top', 'div-right'])).to.deep.equal({
+    expect(takeSlotTargeting(['a1'], ['div-top', 'div-right'])).to.deep.equal({
       'div-top': { bidder_variant: 'v1', experiment_name: ['e1'] },
       'div-right': { bidder_variant: 'v2' }
     });
   });
 
-  it('keeps auctions apart', function () {
+  it('merges the requests of one auction and keeps other requests apart', function () {
+    storeSlotTargeting('r1', { 'div-top': { bidder_variant: 'v1' } });
+    storeSlotTargeting('r2', { 'div-right': { bidder_variant: 'v2' } });
+    storeSlotTargeting('r3', { 'div-top': { bidder_variant: 'v3' } });
+
+    expect(takeSlotTargeting(['r1', 'r2', 'other'], ['div-top', 'div-right'])).to.deep.equal({
+      'div-top': { bidder_variant: 'v1' },
+      'div-right': { bidder_variant: 'v2' }
+    });
+    expect(takeSlotTargeting(['r3'], ['div-top'])).to.deep.equal({ 'div-top': { bidder_variant: 'v3' } });
+  });
+
+  it('keeps requests apart', function () {
     storeSlotTargeting('a1', { 'div-top': { bidder_variant: 'v1' } });
     storeSlotTargeting('a2', { 'div-top': { bidder_variant: 'v2' } });
 
-    expect(takeSlotTargeting('a2', ['div-top'])).to.deep.equal({ 'div-top': { bidder_variant: 'v2' } });
-    expect(takeSlotTargeting('a1', ['div-top'])).to.deep.equal({ 'div-top': { bidder_variant: 'v1' } });
+    expect(takeSlotTargeting(['a2'], ['div-top'])).to.deep.equal({ 'div-top': { bidder_variant: 'v2' } });
+    expect(takeSlotTargeting(['a1'], ['div-top'])).to.deep.equal({ 'div-top': { bidder_variant: 'v1' } });
   });
 
   it('ignores empty input', function () {
@@ -57,18 +69,18 @@ describe('dasUtils slotTargeting', function () {
     storeSlotTargeting('a1', undefined);
 
     expect(takeSlotTargeting(undefined, ['div-top'])).to.deep.equal({});
-    expect(takeSlotTargeting('a1', ['div-top'])).to.deep.equal({});
-    expect(takeSlotTargeting('a1', undefined)).to.deep.equal({});
+    expect(takeSlotTargeting(['a1'], ['div-top'])).to.deep.equal({});
+    expect(takeSlotTargeting(['a1'], undefined)).to.deep.equal({});
   });
 
-  it('drops the oldest auctions that were never taken', function () {
-    for (let i = 0; i <= MAX_AUCTIONS; i++) {
+  it('drops the oldest requests that were never taken', function () {
+    for (let i = 0; i <= MAX_REQUESTS; i++) {
       storeSlotTargeting(`a${i}`, { 'div-top': { bidder_variant: `v${i}` } });
     }
 
-    expect(takeSlotTargeting('a0', ['div-top'])).to.deep.equal({});
-    expect(takeSlotTargeting(`a${MAX_AUCTIONS}`, ['div-top'])).to.deep.equal({
-      'div-top': { bidder_variant: `v${MAX_AUCTIONS}` }
+    expect(takeSlotTargeting(['a0'], ['div-top'])).to.deep.equal({});
+    expect(takeSlotTargeting([`a${MAX_REQUESTS}`], ['div-top'])).to.deep.equal({
+      'div-top': { bidder_variant: `v${MAX_REQUESTS}` }
     });
   });
 });

@@ -323,7 +323,7 @@ function storeImpTargeting(response, request) {
       targetingByAdUnit[adUnitCode] = Object.assign(targetingByAdUnit[adUnitCode] || {}, targeting);
     }
   });
-  storeSlotTargeting(context.auctionId, targetingByAdUnit);
+  storeSlotTargeting(context.bidderRequestId, targetingByAdUnit);
 }
 
 function interpretResponse(serverResponse, request) {
@@ -399,9 +399,10 @@ export const spec = {
     // adbeta needs credentials omitted to avoid CORS issues, especially in Firefox
     const useCredentials = !data.ext?.adbeta;
 
-    // maps response.ext.imp (keyed by imp id = bid id) back to ad units
+    // maps response.ext.imp (keyed by imp id = bid id) back to ad units; keyed by the
+    // bidder request id, as adapters get auctionId only with enableTIDs
     const dasContext = {
-      auctionId: bidderRequest.auctionId,
+      bidderRequestId: bidderRequest.bidderRequestId,
       adUnitCodes: Object.fromEntries(validBidRequests.map((bid) => [bid.bidId, bid.adUnitCode])),
     };
 

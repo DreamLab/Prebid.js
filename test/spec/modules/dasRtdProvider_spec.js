@@ -14,17 +14,18 @@ describe('dasRtdProvider', function () {
   });
 
   it('returns the slot key-values of the ended auction for its ad units', function () {
-    storeSlotTargeting('auction-1', {
+    storeSlotTargeting('req-1', {
       'div-top': { bidder_variant: 'v1', experiment_name: ['e1'] },
       'div-right': { bidder_variant: 'v1' }
     });
 
-    const targeting = dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, { auctionId: 'auction-1' });
+    const targeting = dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, { auctionId: 'auction-1', bidderRequests: [{ bidderRequestId: 'other' }, { bidderRequestId: 'req-1' }] });
 
     expect(targeting).to.deep.equal({ 'div-top': { bidder_variant: 'v1', experiment_name: ['e1'] } });
   });
 
   it('returns an empty object for an auction without DAS data', function () {
+    expect(dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, { auctionId: 'other', bidderRequests: [{ bidderRequestId: 'x' }] })).to.deep.equal({});
     expect(dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, { auctionId: 'other' })).to.deep.equal({});
     expect(dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, undefined)).to.deep.equal({});
   });
@@ -46,7 +47,7 @@ describe('dasRtdProvider', function () {
       body: { ext: { imp: { 'bid-top': { targeting: { bidder_variant: 'v2' } } } } }
     }, request);
 
-    const targeting = dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, { auctionId: 'auction-2' });
+    const targeting = dasRtdSubmodule.getTargetingData(['div-top'], {}, {}, { auctionId: 'auction-2', bidderRequests: [{ bidderRequestId: 'req-2' }] });
 
     expect(targeting).to.deep.equal({ 'div-top': { bidder_variant: 'v2' } });
   });

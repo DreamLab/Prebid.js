@@ -17,7 +17,8 @@ import { takeSlotTargeting } from '../libraries/dasUtils/slotTargeting.js';
 const MODULE_NAME = 'das';
 
 function getTargetingData(adUnitCodes, config, userConsent, auction) {
-  return takeSlotTargeting(auction?.auctionId, adUnitCodes);
+  const bidderRequestIds = (auction?.bidderRequests || []).map((bidderRequest) => bidderRequest.bidderRequestId);
+  return takeSlotTargeting(bidderRequestIds, adUnitCodes);
 }
 
 export const dasRtdSubmodule = {

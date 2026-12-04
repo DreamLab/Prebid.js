@@ -2,7 +2,8 @@ import { getAllOrtbKeywords } from '../libraries/keywords/keywords.js';
 import { getAdUnitSizes } from '../libraries/sizeUtils/sizeUtils.js';
 import { registerBidder } from '../src/adapters/bidderFactory.js';
 import { BANNER, NATIVE } from '../src/mediaTypes.js';
-import { deepAccess, safeJSONParse } from '../src/utils.js';
+import { deepAccess, isPlainObject, safeJSONParse } from '../src/utils.js';
+import { storeSlotTargeting } from '../libraries/dasUtils/slotTargeting.js';
 
 const BIDDER_CODE = 'das';
 const GDE_SCRIPT_URL = 'https://ocdn.eu/adp/static/embedgde/latest/bundle.min.js';
@@ -239,6 +240,8 @@ function buildOpenRTBRequest(bidRequests, bidderRequest) {
     ext: {
       network: customParams.network,
       keyvalues: keyValues,
+      // lets the bidder tell which Prebid.js builds are still in use
+      pbjs_version: '$prebid.version$',
     },
     at: 1,
     tmax: bidderRequest.timeout
@@ -301,9 +304,33 @@ function prepareNativeMarkup(bid) {
   return nativeResponse;
 }
 
-function interpretResponse(serverResponse) {
+/**
+ * Stores the slot key-values from response.ext.imp (keyed by imp id = bid id) under the
+ * ad unit codes of the request, for the das RTD module. Sent by the bidder for every
+ * slot it handled, with or without a bid.
+ */
+function storeImpTargeting(response, request) {
+  const impExt = response?.ext?.imp;
+  const context = request?.dasContext;
+  if (!isPlainObject(impExt) || !context) {
+    return;
+  }
+  const targetingByAdUnit = {};
+  Object.entries(impExt).forEach(([impId, ext]) => {
+    const adUnitCode = context.adUnitCodes[impId];
+    const targeting = ext?.targeting;
+    if (adUnitCode && isPlainObject(targeting) && Object.keys(targeting).length) {
+      targetingByAdUnit[adUnitCode] = Object.assign(targetingByAdUnit[adUnitCode] || {}, targeting);
+    }
+  });
+  storeSlotTargeting(context.auctionId, targetingByAdUnit);
+}
+
+function interpretResponse(serverResponse, request) {
   const bidResponses = [];
   const response = serverResponse.body;
+
+  storeImpTargeting(response, request);
 
   if (!response || !response.seatbid || !response.seatbid.length) {
     return bidResponses;
@@ -372,12 +399,19 @@ export const spec = {
     // adbeta needs credentials omitted to avoid CORS issues, especially in Firefox
     const useCredentials = !data.ext?.adbeta;
 
+    // maps response.ext.imp (keyed by imp id = bid id) back to ad units
+    const dasContext = {
+      auctionId: bidderRequest.auctionId,
+      adUnitCodes: Object.fromEntries(validBidRequests.map((bid) => [bid.bidId, bid.adUnitCode])),
+    };
+
     // Switch to POST if URL exceeds 8k characters
     if (fullUrl.length > 8192) {
       return {
         method: 'POST',
         url: baseUrl,
         data: jsonData,
+        dasContext,
         options: {
           withCredentials: useCredentials,
           crossOrigin: true,
@@ -391,6 +425,7 @@ export const spec = {
     return {
       method: 'GET',
       url: fullUrl,
+      dasContext,
       options: {
         withCredentials: useCredentials,
         crossOrigin: true,
@@ -398,8 +433,8 @@ export const spec = {
     };
   },
 
-  interpretResponse: function (serverResponse) {
-    return interpretResponse(serverResponse);
+  interpretResponse: function (serverResponse, request) {
+    return interpretResponse(serverResponse, request);
   },
 };
 

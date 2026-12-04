@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { spec } from 'modules/dasBidAdapter.js';
 import { newBidder } from 'src/adapters/bidderFactory.js';
+import { resetSlotTargeting, takeSlotTargeting } from 'libraries/dasUtils/slotTargeting.js';
 
 describe('dasBidAdapter', function () {
   const adapter = newBidder(spec);
@@ -713,6 +714,115 @@ describe('dasBidAdapter', function () {
 
         expect(payload.user).to.not.have.property('eids');
       });
+    });
+  });
+
+  describe('slot targeting from response.ext.imp', function () {
+    const bidRequests = [
+      {
+        bidId: 'bid-top',
+        adUnitCode: 'div-top',
+        params: { site: 'site1', area: 'area1', slot: 'top', network: 'network1' },
+        mediaTypes: { banner: { sizes: [[300, 250]] } }
+      },
+      {
+        bidId: 'bid-right',
+        adUnitCode: 'div-right',
+        params: { site: 'site1', area: 'area1', slot: 'right', network: 'network1' },
+        mediaTypes: { banner: { sizes: [[300, 600]] } }
+      }
+    ];
+    const bidderRequest = {
+      auctionId: 'auction-1',
+      bidderRequestId: 'reqId123',
+      timeout: 1000,
+      refererInfo: { page: 'https://example.com', ref: '' },
+      ortb2: { site: {} }
+    };
+    const slotTargeting = {
+      bidder_variant: 'dp_tech_weights/au_b',
+      experiment_name: ['exp_adunit', 'exp_ranking']
+    };
+
+    beforeEach(function () {
+      resetSlotTargeting();
+    });
+
+    it('sends the Prebid.js version in ext.pbjs_version', function () {
+      const request = spec.buildRequests(bidRequests, bidderRequest);
+      const payload = JSON.parse(new URL(request.url).searchParams.get('data'));
+
+      expect(payload.ext.pbjs_version).to.equal('$prebid.version$');
+    });
+
+    it('keeps the auction and the ad unit of every imp on the request', function () {
+      const request = spec.buildRequests(bidRequests, bidderRequest);
+
+      expect(request.dasContext).to.deep.equal({
+        auctionId: 'auction-1',
+        adUnitCodes: { 'bid-top': 'div-top', 'bid-right': 'div-right' }
+      });
+    });
+
+    it('stores the slot targeting of filled and unfilled imps', function () {
+      const request = spec.buildRequests(bidRequests, bidderRequest);
+      const bidResponses = spec.interpretResponse({
+        body: {
+          seatbid: [{
+            bid: [{ impid: 'bid-top', price: 1, w: 300, h: 250, adm: '<creative>', crid: 'c1', mtype: 1 }]
+          }],
+          ext: {
+            imp: {
+              'bid-top': { targeting: slotTargeting },
+              'bid-right': { targeting: slotTargeting }
+            }
+          }
+        }
+      }, request);
+
+      expect(bidResponses).to.have.lengthOf(1);
+      expect(takeSlotTargeting('auction-1', ['div-top', 'div-right'])).to.deep.equal({
+        'div-top': slotTargeting,
+        'div-right': slotTargeting
+      });
+    });
+
+    it('stores the slot targeting of a response without any bid', function () {
+      const request = spec.buildRequests(bidRequests, bidderRequest);
+      const bidResponses = spec.interpretResponse({
+        body: { ext: { imp: { 'bid-right': { targeting: slotTargeting } } } }
+      }, request);
+
+      expect(bidResponses).to.be.an('array').that.is.empty;
+      expect(takeSlotTargeting('auction-1', ['div-top', 'div-right'])).to.deep.equal({
+        'div-right': slotTargeting
+      });
+    });
+
+    it('ignores unknown imps, entries without targeting and responses without ext.imp', function () {
+      const request = spec.buildRequests(bidRequests, bidderRequest);
+      spec.interpretResponse({
+        body: {
+          ext: {
+            imp: {
+              'bid-unknown': { targeting: slotTargeting },
+              'bid-top': { test_adid: { adid: '1' } },
+              'bid-right': { targeting: {} }
+            }
+          }
+        }
+      }, request);
+      spec.interpretResponse({ body: { seatbid: [] } }, request);
+      spec.interpretResponse({ body: null }, request);
+
+      expect(takeSlotTargeting('auction-1', ['div-top', 'div-right'])).to.deep.equal({});
+    });
+
+    it('does not fail without the request context', function () {
+      const response = { body: { ext: { imp: { 'bid-top': { targeting: slotTargeting } } } } };
+
+      expect(spec.interpretResponse(response)).to.be.an('array').that.is.empty;
+      expect(takeSlotTargeting('auction-1', ['div-top'])).to.deep.equal({});
     });
   });
 });

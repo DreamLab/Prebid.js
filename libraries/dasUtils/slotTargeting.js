@@ -13,7 +13,7 @@
 
 // Bidder requests whose data was stored but never taken (no RTD module configured,
 // response after auction end) are dropped once more than this are kept.
-export const MAX_REQUESTS = 20;
+export const MAX_REQUESTS = 50;
 
 const byRequest = new Map();
 

@@ -13,18 +13,22 @@
 
 import { submodule } from '../src/hook.js';
 import { takeSlotTargeting } from '../libraries/dasUtils/slotTargeting.js';
+import type { RtdProviderSpec } from './rtdModule/spec.ts';
 
-const MODULE_NAME = 'das';
-
-function getTargetingData(adUnitCodes, config, userConsent, auction) {
-  const bidderRequestIds = (auction?.bidderRequests || []).map((bidderRequest) => bidderRequest.bidderRequestId);
-  return takeSlotTargeting(bidderRequestIds, adUnitCodes);
+declare module './rtdModule/spec' {
+  interface ProviderConfig {
+    // no parameters
+    das: Record<string, never>;
+  }
 }
 
-export const dasRtdSubmodule = {
-  name: MODULE_NAME,
+export const dasRtdSubmodule: RtdProviderSpec<'das'> = {
+  name: 'das',
   init: () => true,
-  getTargetingData,
+  getTargetingData(adUnitCodes, config, userConsent, auction) {
+    const bidderRequestIds = (auction?.bidderRequests || []).map((bidderRequest) => bidderRequest.bidderRequestId);
+    return takeSlotTargeting(bidderRequestIds, adUnitCodes);
+  },
 };
 
 submodule('realTimeData', dasRtdSubmodule);

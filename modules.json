@@ -26,6 +26,8 @@
   "visxBidAdapter",
   "currency",
   "dasBidAdapter",
+  "rtdModule",
+  "dasRtdProvider",
   "gamAdServerVideo",
   "criteoIdSystem",
   "connectadBidAdapter",
